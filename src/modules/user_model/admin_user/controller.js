@@ -443,8 +443,7 @@ const closeSession = async (req, res) => {
 
     const isClosed = await Session.findById(sessionId);
     const author = await User.findById(isClosed.author);
-    if (isClosed.author.toString() !== user.toString()) {
-      console.log("here");
+    if (isClosed.author.toString() === user.toString()) {
       return res.status(401).json({
         message: `${author?.name ?? "someone"} opened this session, tell them to close it`,
       });
@@ -2172,7 +2171,6 @@ const personalReportHistory = async (req, res) => {
   }
 };
 
-
 const exportAttendanceHtml = async (req, res) => {
   try {
     const Session =
@@ -2523,14 +2521,12 @@ const checkSessions = async (req, res) => {
     if (!sessions) {
       return res.status(200).json({ isOpened: false });
     } else {
-      return res
-        .status(200)
-        .json({
-          isOpened: true,
-          id: sessions._id,
-          title: sessions.title,
-          author: session.author,
-        });
+      return res.status(200).json({
+        isOpened: true,
+        id: sessions._id,
+        title: sessions.title,
+        author: sessions.author,
+      });
     }
   } catch (err) {
     console.log(err);
