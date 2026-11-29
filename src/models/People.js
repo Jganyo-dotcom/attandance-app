@@ -19,6 +19,7 @@ const PeopleSchema = new mongoose.Schema(
     isVisitor: { type: Boolean, default: null },
 
     dateJoined: { type: Date, required: false, default: null },
+    dateVisited: { type: Date, required: false, default: null },
     email: {
       type: String,
       required: false,

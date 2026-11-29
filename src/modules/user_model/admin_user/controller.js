@@ -2172,6 +2172,7 @@ const personalReportHistory = async (req, res) => {
   }
 };
 
+
 const exportAttendanceHtml = async (req, res) => {
   try {
     const Session =
@@ -2180,36 +2181,71 @@ const exportAttendanceHtml = async (req, res) => {
     const Attendance =
       req.db.models.Attendance || req.db.model("Attendance", attendanceSchema);
 
-    const Users = connections.Main.model("User", UserSchema);
+    const Users =
+      connections.Main.models.User ||
+      connections.Main.model("User", UserSchema);
 
-    const { date } = req.query;
+    const { sessionId } = req.query;
 
-    const data = await Attendance.find({ date })
+    if (!sessionId) {
+      return res
+        .status(400)
+        .json({ message: "sessionId is required to fetch attendance." });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+      return res.status(400).json({ message: "Invalid sessionId format." });
+    }
+
+    const sessionDoc = await Session.findById(sessionId).lean();
+    if (!sessionDoc) {
+      return res.status(404).json({ message: "Session not found." });
+    }
+
+    const data = await Attendance.find({ sessionId })
       .populate("name") // People from tenant DB
       .populate("sessionId"); // Session from tenant DB
 
     if (!data || data.length === 0) {
-      return res.status(404).json({ message: "Attendance not found" });
+      return res
+        .status(404)
+        .json({ message: "No attendance records found for this session." });
     }
 
-    // Manually resolve markedBy from main DB
+    // Cache resolved user names by ID so repeated markers only query once
+    const userCache = new Map();
+
     const enriched = await Promise.all(
       data.map(async (row) => {
-        const markedUser = await Users.findById(row.markedBy).lean();
+        let markerName = null;
+        if (row.markedBy) {
+          const key = String(row.markedBy);
+          if (userCache.has(key)) {
+            markerName = userCache.get(key);
+          } else {
+            const markedUser = await Users.findById(row.markedBy)
+              .select("name")
+              .lean();
+            markerName = markedUser ? markedUser.name : null;
+            userCache.set(key, markerName);
+          }
+        }
+
         return {
           ...row.toObject(),
-          markedBy: markedUser ? markedUser.name : null,
+          markedBy: markerName,
         };
       }),
     );
 
-    res.json({
+    return res.json({
+      session: sessionDoc,
       attendance: enriched,
       footer: "Thank you for choosing ELITech. Contact: 0593320375",
     });
   } catch (err) {
     console.error("Error exporting attendance:", err);
-    res.status(500).json({ message: "Something went wrong" });
+    return res.status(500).json({ message: "Something went wrong" });
   }
 };
 
@@ -2489,7 +2525,12 @@ const checkSessions = async (req, res) => {
     } else {
       return res
         .status(200)
-        .json({ isOpened: true, id: sessions._id, title: sessions.title });
+        .json({
+          isOpened: true,
+          id: sessions._id,
+          title: sessions.title,
+          author: session.author,
+        });
     }
   } catch (err) {
     console.log(err);
