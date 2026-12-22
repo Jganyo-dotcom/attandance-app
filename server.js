@@ -6,8 +6,9 @@ const path = require("path");
 const port = process.env.PORT || 3000;
 const cors = require("cors");
 const morgan = require("morgan");
-const guestRoutes = require("./src/public/pRoutes")
-require("././src/models/utils/cron")
+const guestRoutes = require("./src/public/pRoutes");
+const higherP = require("./src/public/bulkMessage.routes");
+require("./src/utils/cron");
 
 // const { registerAdminfunction } = require("./src/config/admin.setup");
 
@@ -19,13 +20,13 @@ app.use(express.json());
 connectDatabases();
 // registerAdminfunction()
 
-
 app.get("/a", (req, res) => {
   res.send("Hello World!");
 });
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/api", userRoute);
-app.use("/api/guest", guestRoutes)
+app.use("/api/admin", higherP);
+app.use("/api/guest", guestRoutes);
 
 app.listen(port, "0.0.0.0", () => {
   console.log(` server listening on port ${port}`);

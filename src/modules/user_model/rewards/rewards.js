@@ -11,7 +11,7 @@ const {
   newbieRetentionLeaderboardSchema,
 } = require("../../../models/rewards");
 const crypto = require("crypto");
-const { sendUniversalMail } = require("../../../models/utils/email");
+const { sendUniversalMail } = require("../../../utils/email");
 
 // Helper to convert time strings (like "08:30 AM", "2:15 PM", or "14:00") into minutes from midnight
 
@@ -486,7 +486,7 @@ const forgotOrganizationPasskey = async (req, res) => {
       org: orgName,
     });
     if (!thatUser) {
-      console.log("didnt find")
+      console.log("didnt find");
       return res
         .status(200)
         .json({ message: "A reset link has been sent to your mail" });

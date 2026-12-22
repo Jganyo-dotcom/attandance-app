@@ -4,7 +4,7 @@ const session = require("../../models/session");
 const UserSchema = require("../../models/user.model");
 const { connections } = require("../../config/db");
 const crypto = require("crypto");
-const { sendMail, sendUniversalMail } = require("../../models/utils/email");
+const { sendMail, sendUniversalMail } = require("../../utils/email");
 const { BrevoClient } = require("@getbrevo/brevo");
 const Joi = require("joi");
 const getOtpTemplate = require("../../EmailTemplates/VerificationEmail");
@@ -479,11 +479,9 @@ const passLink = async (req, res) => {
     });
   } catch (err) {
     console.error("Critical password generation route breakdown error:", err);
-    return res
-      .status(500)
-      .json({
-        message: "Something went wrong while processing reset link request.",
-      });
+    return res.status(500).json({
+      message: "Something went wrong while processing reset link request.",
+    });
   }
 };
 

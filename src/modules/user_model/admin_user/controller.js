@@ -16,7 +16,7 @@ const {
 const ExcelJS = require("exceljs");
 const { BrevoClient } = require("@getbrevo/brevo");
 const bcrypt = require("bcrypt");
-const { sendMail, sendUniversalMail } = require("../../../models/utils/email");
+const { sendMail, sendUniversalMail } = require("../../../utils/email");
 const StayedSchema = require("../../../models/stayed");
 const brevo = new BrevoClient({ apiKey: process.env.BREVO_API_KEY });
 
