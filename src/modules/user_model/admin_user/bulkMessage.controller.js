@@ -22,7 +22,7 @@ function buildContactFilter(channel) {
 const getBulkRecipientCount = async (req, res) => {
   try {
     const People = req.db.models.People || req.db.model("People", peopleSchema);
-    const { audience, department, channel } = req.query;
+    const { audience = "all", department, channel = "email" } = req.query;
 
     if (!["email", "sms"].includes(channel)) {
       return res
@@ -30,13 +30,35 @@ const getBulkRecipientCount = async (req, res) => {
         .json({ message: 'Invalid channel. Must be "email" or "sms".' });
     }
 
-    const filter = {
-      ...buildAudienceFilter(audience, department?.trim()),
-      ...buildContactFilter(channel),
+    const audienceFilter = buildAudienceFilter(audience, department?.trim());
+
+    if (channel === "sms") {
+      // Pull only the contact field and validate with the exact same formatter used when sending
+      const people = await People.find({
+        ...audienceFilter,
+        contact: { $exists: true, $nin: ["", null] },
+      })
+        .select("contact")
+        .lean();
+
+      const validCount = people.filter((person) =>
+        Boolean(formatPhoneForArkesel(person.contact)),
+      ).length;
+
+      return res.status(200).json({ count: validCount, channel });
+    }
+
+    // Email channel: count valid email format
+    const emailFilter = {
+      ...audienceFilter,
+      email: {
+        $exists: true,
+        $nin: ["", null],
+        $regex: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+      },
     };
 
-
-    const count = await People.countDocuments(filter);
+    const count = await People.countDocuments(emailFilter);
     return res.status(200).json({ count, channel });
   } catch (err) {
     console.error("Error counting bulk recipients:", err);
@@ -252,13 +274,39 @@ const ARKESEL_SENDER_ID = (process.env.ARKESEL_SENDER_ID || "ELITech").slice(
 /**
  * Helper: Normalize Ghana phone numbers for Arkesel (e.g. 0501234567 -> 233501234567)
  */
+/**
+ * Validates and normalizes Ghana phone numbers for Arkesel.
+ * Rejects placeholder numbers like "0000000001" or "0000000042".
+ * Accepts:
+ *  - "0501234567"   (10 digits, starts with 02 / 03 / 05) -> "233501234567"
+ *  - "233501234567" (12 digits, starts with 233)          -> "233501234567"
+ *  - "501234567"    (9 digits, starts with 2 / 3 / 5)     -> "233501234567"
+ *  - Optional leading "+" or spaces/dashes are stripped
+ */
 function formatPhoneForArkesel(raw) {
   if (!raw) return null;
-  let cleaned = String(raw).replace(/\D/g, "");
-  if (cleaned.length === 10 && cleaned.startsWith("0")) {
-    cleaned = "233" + cleaned.slice(1);
+
+  const cleaned = String(raw).replace(/\D/g, "");
+
+  // Reject auto-generated placeholders (e.g. "0000000001", "0000000099")
+  if (/^0{2,}/.test(cleaned)) return null;
+
+  // 10-digit local Ghana number: must start with 02, 03, or 05
+  if (cleaned.length === 10 && /^0[235]\d{8}$/.test(cleaned)) {
+    return "233" + cleaned.slice(1);
   }
-  return cleaned.length >= 10 ? cleaned : null;
+
+  // 12-digit Ghana international format: must start with 2332, 2333, or 2335
+  if (cleaned.length === 12 && /^233[235]\d{8}$/.test(cleaned)) {
+    return cleaned;
+  }
+
+  // 9-digit Ghana number missing leading 0 (sometimes happens with Excel/CSV imports)
+  if (cleaned.length === 9 && /^[235]\d{8}$/.test(cleaned)) {
+    return "233" + cleaned;
+  }
+
+  return null;
 }
 
 /**
